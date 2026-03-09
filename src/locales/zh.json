@@ -307,7 +307,10 @@
         "author": "作者",
         "requiresProjectionModel": "需要投影模型",
         "downloadProjectionModel": "下载投影模型",
-        "viewModelCardOnHuggingFace": "在Hugging Face上查看模型卡片"
+        "viewModelCardOnHuggingFace": "在Hugging Face上查看模型卡片",
+        "multimodal": "多模态",
+        "multimodalSupported": "支持",
+        "multimodalNotSupported": "不支持"
       },
       "accessibility": {
         "expandDetails": "展开详情",

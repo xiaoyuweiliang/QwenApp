@@ -340,8 +340,9 @@ export const ChatInput = observer(
 
     const onSurfaceColor = currentActivePal?.color?.[0] || theme.colors.text;
     const onSurfaceColorVariant = onSurfaceColor + '55'; // for disabled state or placeholder text
-    // // Plus button state
-    const isPlusButtonEnabled = !isStreaming && isVisionEnabled;
+    // Plus button: allow selecting images whenever upload is shown and not streaming
+    // (sending with image when model has no vision will show warning in useChatSession)
+    const isPlusButtonEnabled = !isStreaming;
     const plusColor = isPlusButtonEnabled
       ? onSurfaceColor
       : onSurfaceColorVariant;

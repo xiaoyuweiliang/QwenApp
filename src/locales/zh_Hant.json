@@ -528,7 +528,10 @@
         "offload": "卸載"
       },
       "labels": {
-        "skills": "技能: "
+        "skills": "技能: ",
+        "multimodal": "多模態",
+        "multimodalSupported": "支援",
+        "multimodalNotSupported": "不支援"
       }
     },
     "modelSettings": {

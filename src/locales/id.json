@@ -307,7 +307,10 @@
         "author": "Penulis",
         "requiresProjectionModel": "Memerlukan model proyeksi",
         "downloadProjectionModel": "Unduh model proyeksi",
-        "viewModelCardOnHuggingFace": "Lihat Kartu Model di Hugging Face"
+        "viewModelCardOnHuggingFace": "Lihat Kartu Model di Hugging Face",
+        "multimodal": "Multimodal",
+        "multimodalSupported": "Didukung",
+        "multimodalNotSupported": "Tidak didukung"
       },
       "accessibility": {
         "expandDetails": "Perluas detail",

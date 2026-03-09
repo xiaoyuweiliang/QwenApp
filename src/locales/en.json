@@ -307,7 +307,10 @@
         "author": "Author",
         "requiresProjectionModel": "Requires projection model",
         "downloadProjectionModel": "Download projection model",
-        "viewModelCardOnHuggingFace": "View Model Card on Hugging Face"
+        "viewModelCardOnHuggingFace": "View Model Card on Hugging Face",
+        "multimodal": "Multimodal",
+        "multimodalSupported": "Supported",
+        "multimodalNotSupported": "Not supported"
       },
       "accessibility": {
         "expandDetails": "Expand details",

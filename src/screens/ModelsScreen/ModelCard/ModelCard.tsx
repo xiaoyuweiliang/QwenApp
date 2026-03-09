@@ -517,6 +517,9 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
           modelStore.manualReleaseContext();
         } else {
           try {
+            console.log(
+              `[QwenApp][模型选择] 用户点击加载模型：${model.name}（${model.id}），supportsMultimodal=${!!model.supportsMultimodal}`,
+            );
             await modelStore.initContext(model);
             if (uiStore.autoNavigatetoChat) {
               navigation.navigate('Chat');
@@ -684,6 +687,26 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
                   </Text>
                   <Text style={styles.fullModelNameText} selectable={true}>
                     {model.name}
+                  </Text>
+                </View>
+
+                {/* Multimodal Support */}
+                <View style={styles.fullModelNameContainer}>
+                  <Text style={styles.fullModelNameLabel}>
+                    {l10n.models.modelCard.labels.multimodal}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.fullModelNameText,
+                      {
+                        color: model.supportsMultimodal
+                          ? theme.colors.tertiary
+                          : theme.colors.onSurfaceVariant,
+                      },
+                    ]}>
+                    {model.supportsMultimodal
+                      ? l10n.models.modelCard.labels.multimodalSupported
+                      : l10n.models.modelCard.labels.multimodalNotSupported}
                   </Text>
                 </View>
 

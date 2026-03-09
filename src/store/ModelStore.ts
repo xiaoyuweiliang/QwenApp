@@ -28,7 +28,7 @@ import {
 } from '../utils';
 import {getRecommendedProjectionModel} from '../utils/multimodalHelpers';
 import {getOriginalModelName} from '../utils/formatters';
-import {defaultModels, MODEL_LIST_VERSION} from './defaultModels';
+import {ALLOWED_MODEL_IDS, defaultModels, MODEL_LIST_VERSION} from './defaultModels';
 
 import {downloadManager} from '../services/downloads';
 
@@ -450,6 +450,27 @@ class ModelStore {
       this.removeInvalidLocalModels();
     }
 
+    // QwenApp: 只保留允许的模型（Qwen3.5-2B + mmproj），避免历史残留模型被误加载导致闪退
+    runInAction(() => {
+      this.models = this.models.filter(m => ALLOWED_MODEL_IDS.has(m.id));
+
+      if (this.activeModelId && !ALLOWED_MODEL_IDS.has(this.activeModelId)) {
+        this.activeModelId = undefined;
+      }
+
+      if (this.lastUsedModelId && !ALLOWED_MODEL_IDS.has(this.lastUsedModelId)) {
+        this.lastUsedModelId = undefined;
+      }
+
+      if (
+        this.lastAutoReleasedModelId &&
+        !ALLOWED_MODEL_IDS.has(this.lastAutoReleasedModelId)
+      ) {
+        this.lastAutoReleasedModelId = undefined;
+        this.wasAutoReleased = false;
+      }
+    });
+
     await this.initializeGpuSettings(); // Should be awaited to ensure GPU settings are applied before initializing context
 
     // Initialize available memory ceiling at app startup if not set
@@ -481,7 +502,20 @@ class ModelStore {
     this.loadMissingGGUFMetadata();
 
     // Check if we need to reload an auto-released model (for app restarts)
-    this.checkAndReloadAutoReleasedModel();
+    await this.checkAndReloadAutoReleasedModel();
+
+    // Restore last selected model as default when entering app (cold start: activeModelId not persisted)
+    if (
+      !this.activeModelId &&
+      this.lastUsedModelId &&
+      this.models.some(
+        m => m.id === this.lastUsedModelId && m.isDownloaded,
+      )
+    ) {
+      runInAction(() => {
+        this.activeModelId = this.lastUsedModelId;
+      });
+    }
   };
 
   mergeModelLists = () => {
@@ -1355,9 +1389,26 @@ class ModelStore {
     });
 
     try {
+      console.log(
+        `[QwenApp][模型加载] 开始：${model.name}（${model.id}） supportsMultimodal=${!!model.supportsMultimodal} mmProjPath(传入)=${mmProjPath ?? '无'}`,
+      );
+
       // Resolve multimodal configuration
       const {isMultimodalInit, resolvedMmProjPath, projectionModel} =
         await this.resolveMultimodalConfig(model, mmProjPath);
+
+      console.log(
+        `[QwenApp][模型加载] 多模态解析结果：isMultimodalInit=${isMultimodalInit} resolvedMmProjPath=${resolvedMmProjPath ?? '无'} projectionModel=${projectionModel?.id ?? '无'}`,
+      );
+
+      try {
+        const availableBytes = await NativeHardwareInfo.getAvailableMemory();
+        console.log(
+          `[QwenApp][模型加载] 预检可用内存：${Math.round(availableBytes / 1024 / 1024)} MB`,
+        );
+      } catch (e) {
+        console.log(`[QwenApp][模型加载] 预检可用内存读取失败：${String(e)}`);
+      }
 
       // Check memory and get user confirmation if needed (no mutex - UI interaction)
       const shouldProceed = await this.checkMemoryAndConfirm(
@@ -1398,6 +1449,10 @@ class ModelStore {
           );
           return this.context;
         }
+
+        console.log(
+          `[QwenApp][模型加载] 进入加载互斥区：准备释放旧模型并加载新模型（${model.id}）`,
+        );
 
         // Release existing context
         await this._releaseContextInternal();
@@ -1456,6 +1511,10 @@ class ModelStore {
       // Create properly versioned ContextInitParams
       const contextInitParams = createContextInitParams(effectiveSettings);
 
+      console.log(
+        `[QwenApp][模型加载] initLlama 即将开始：n_ctx=${effectiveSettings.n_ctx} n_batch=${effectiveSettings.n_batch} n_threads=${effectiveSettings.n_threads} use_mmap=${String((effectiveSettings as any).use_mmap ?? '默认')}`,
+      );
+
       const t0 = Date.now();
       const ctx = await initLlama(
         {
@@ -1468,7 +1527,18 @@ class ModelStore {
         },
       );
       const t1 = Date.now();
-      console.log('init time: ', t1 - t0);
+      console.log(
+        `[QwenApp][模型加载] initLlama 完成：耗时 ${t1 - t0}ms`,
+      );
+
+      try {
+        const availableBytes = await NativeHardwareInfo.getAvailableMemory();
+        console.log(
+          `[QwenApp][模型加载] initLlama 后可用内存：${Math.round(availableBytes / 1024 / 1024)} MB`,
+        );
+      } catch (e) {
+        console.log(`[QwenApp][模型加载] initLlama 后内存读取失败：${String(e)}`);
+      }
 
       await this.updateModelStopTokens(ctx, model);
 
@@ -1478,7 +1548,21 @@ class ModelStore {
       // Initialize multimodal support if mmproj path was provided
       if (isMultimodalInit && mmProjPath) {
         try {
-          console.log('Initializing multimodal support with path:', mmProjPath);
+          console.log(
+            `[QwenApp][多模态] 即将初始化：mmprojPath=${mmProjPath} use_gpu=${String(!this.contextInitParams.no_gpu_devices)} image_max_tokens=${Math.min(
+              this.contextInitParams.image_max_tokens ?? 512,
+              this.contextInitParams.n_ctx,
+            )}`,
+          );
+
+          try {
+            const availableBytes = await NativeHardwareInfo.getAvailableMemory();
+            console.log(
+              `[QwenApp][多模态] 初始化前可用内存：${Math.round(availableBytes / 1024 / 1024)} MB`,
+            );
+          } catch (e) {
+            console.log(`[QwenApp][多模态] 初始化前内存读取失败：${String(e)}`);
+          }
 
           // Initialize multimodal with the new API format
           // Apply effective value: clamp image_max_tokens to n_ctx
@@ -1492,20 +1576,31 @@ class ModelStore {
           });
 
           if (!success) {
-            console.error('Failed to initialize multimodal support');
+            console.error('[QwenApp][多模态] 初始化失败：ctx.initMultimodal 返回 false');
           } else {
-            console.log('Multimodal support initialized successfully');
+            console.log('[QwenApp][多模态] 初始化成功：ctx.initMultimodal 返回 true');
             // Verify that multimodal is now enabled
             const isEnabled = await ctx.isMultimodalEnabled();
-            console.log('Multimodal enabled status:', isEnabled);
+            console.log(`[QwenApp][多模态] 是否已启用：${String(isEnabled)}`);
 
             // Update the multimodal active flag
             runInAction(() => {
               this.isMultimodalActive = isEnabled;
             });
+
+            try {
+              const availableBytes = await NativeHardwareInfo.getAvailableMemory();
+              console.log(
+                `[QwenApp][多模态] 初始化后可用内存：${Math.round(availableBytes / 1024 / 1024)} MB`,
+              );
+            } catch (e) {
+              console.log(
+                `[QwenApp][多模态] 初始化后内存读取失败：${String(e)}`,
+              );
+            }
           }
         } catch (error) {
-          console.error('Error initializing multimodal support:', error);
+          console.error('[QwenApp][多模态] 初始化抛异常：', error);
           runInAction(() => {
             this.isMultimodalActive = false;
             this.activeProjectionModelId = undefined;
@@ -1519,6 +1614,10 @@ class ModelStore {
         this.setActiveModel(model.id);
         this.pendingModelId = null;
       });
+
+      console.log(
+        `[QwenApp][模型加载] 完成：activeModelId=${this.activeModelId ?? '无'} isMultimodalActive=${String(this.isMultimodalActive)}`,
+      );
 
       // Update largestSuccessfulLoad using GGUF estimator
       try {

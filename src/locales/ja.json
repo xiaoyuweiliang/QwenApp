@@ -307,7 +307,10 @@
         "author": "作者",
         "requiresProjectionModel": "投影モデルが必要",
         "downloadProjectionModel": "投影モデルをダウンロード",
-        "viewModelCardOnHuggingFace": "Hugging Faceでモデルカードを表示"
+        "viewModelCardOnHuggingFace": "Hugging Faceでモデルカードを表示",
+        "multimodal": "マルチモーダル",
+        "multimodalSupported": "対応",
+        "multimodalNotSupported": "非対応"
       },
       "accessibility": {
         "expandDetails": "詳細を展開",
